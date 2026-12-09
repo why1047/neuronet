@@ -271,7 +271,7 @@
         <label class="check small" title="連線超過 16 條時，只顯示選取的那條"><input type="checkbox" id="show-weights" checked> 顯示權重與延遲</label>
       </section>
 
-      <section>
+      <section class="scenario-section">
         <h2>情境</h2>
         <div id="scenario-list" class="scenario-list"></div>
       </section>
@@ -302,6 +302,7 @@
           <h1 id="sc-title">膝跳反射</h1>
           <button type="button" id="btn-reload" class="btn small ghost">重新載入情境</button>
         </div>
+        <label class="mobile-only"><span class="sr-only">選擇情境</span><select id="sc-select" aria-label="選擇情境"></select></label>
         <p id="sc-summary" class="muted"></p>
         <div class="sc-controls">
           <div id="sc-actions" class="sc-actions"></div>

@@ -129,6 +129,7 @@ export class NetworkView {
 
     for (const n of net.neurons.values()) {
       const g = el('g', { 'data-neuron': n.id, class: 'neuron', transform: `translate(${r1(n.x)} ${r1(n.y)})` }, this.gNeu);
+      el('circle', { r: 46, fill: 'transparent' }, g); // 加大點擊範圍（手機手指比較好點）
       const halo = el('circle', { r: 48, fill: COLORS.fire, opacity: 0 }, g);
       if (hl?.neurons?.has(n.id)) {
         el('circle', { r: 42, fill: 'none', stroke: COLORS.highlight, 'stroke-width': 4 }, g);

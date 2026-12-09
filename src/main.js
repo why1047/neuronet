@@ -115,6 +115,7 @@ const monitor = new Monitor({
 new AnalysisPanel($('#analysis'), { store, net });
 const scenarioPanel = new ScenarioPanel({
   list: $('#scenario-list'),
+  select: $('#sc-select'),
   title: $('#sc-title'),
   summary: $('#sc-summary'),
   actions: $('#sc-actions'),

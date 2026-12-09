@@ -17,6 +17,10 @@
 }
 
 * { box-sizing: border-box; }
+/* 有 hidden 屬性的元素一律不顯示（避免被 display: flex 等樣式蓋掉） */
+[hidden] { display: none !important; }
+.mobile-only { display: none; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
 html, body {
   margin: 0;
@@ -280,6 +284,27 @@ input[type="range"]:disabled { opacity: 0.4; }
 @media (max-width: 1100px) {
   .lab-grid { grid-template-columns: minmax(230px, 280px) minmax(0, 1fr); }
   .lab-grid > .lab-side:last-child { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); }
+}
+
+/* ---------- 手機 ---------- */
+@media (max-width: 700px) {
+  .mobile-only { display: block; }
+  .topbar { padding: 10px 12px; }
+  .brand .muted { display: none; }
+  .mode-bar { padding: 10px 12px; }
+  .mode-title span.muted { display: none; }
+  #mode-network .filebar { display: none; }     /* 手機上不需要存檔按鈕，畫面比較乾淨 */
+  .scenario-section, .legend { display: none; }  /* 改用情境卡上的下拉選單 */
+  .center, .sidebar { padding: 12px; }
+  .scenario-card { padding: 12px 14px; }
+  #sc-select { width: 100%; padding: 10px; font-size: 16px; }
+  /* 畫布在手機上會縮小，放大文字與數值才看得清楚 */
+  #canvas .n-label { font-size: 30px; stroke-width: 6px; }
+  #canvas .v-text { font-size: 22px; }
+  #canvas .syn-label { display: none; }
+  .neuron-svg .nv-label { font-size: 22px; }
+  .panel canvas.chart-tall { height: 200px; }
+  .btn { min-height: 42px; }
 }
 
 @media (max-width: 900px) {

@@ -15,6 +15,12 @@ export class ScenarioPanel {
         ${SCENARIOS.filter((s) => (s.group ?? '其他') === g)
           .map((s) => `<button type="button" class="btn scenario-btn" data-scenario="${s.id}">${s.name}</button>`).join('')}
       </div>`).join('');
+    // 手機版：情境卡上的下拉選單
+    if (els.select) {
+      els.select.innerHTML = groups.map((g) => `<optgroup label="${g}">${SCENARIOS.filter((s) => (s.group ?? '其他') === g)
+        .map((s) => `<option value="${s.id}">${s.name}</option>`).join('')}</optgroup>`).join('');
+      els.select.addEventListener('change', (e) => app.loadScenario(e.target.value));
+    }
     els.list.addEventListener('click', (e) => {
       const id = e.target.closest('[data-scenario]')?.dataset.scenario;
       if (id) app.loadScenario(id);
@@ -33,6 +39,7 @@ export class ScenarioPanel {
     const sc = this.app.scenario;
     const { els } = this;
     els.title.textContent = sc.name;
+    if (els.select) els.select.value = sc.id;
     els.summary.textContent = sc.summary;
     for (const b of els.list.querySelectorAll('[data-scenario]')) {
       b.classList.toggle('active', b.dataset.scenario === sc.id);

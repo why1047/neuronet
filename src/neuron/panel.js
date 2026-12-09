@@ -298,7 +298,7 @@ export class NeuronLab {
     if (!done) {
       lines.push(this.prediction
         ? `你猜：${this.prediction === 'yes' ? '會' : '不會'}產生動作電位。按「開始」看結果。`
-        : '先在左邊猜猜看會不會產生動作電位，再按「開始」。');
+        : '先在「先猜猜看」選會不會產生動作電位，再按「開始」。');
       if (preset) lines.push(`預期：${preset.expect}`);
     } else {
       const s = this.result.summary;
