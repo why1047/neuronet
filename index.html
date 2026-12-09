@@ -1,0 +1,354 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0B1020">
+  <meta name="description" content="NeuroNet：從單一神經元的動作電位、突觸的神經傳遞物質，到神經網路的訊號傳遞，用互動模擬一次看懂。">
+  <title>NeuroNet — 神經訊號傳遞模擬器</title>
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="icon" href="./icons/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="./icons/icon-192.png">
+  <link rel="stylesheet" href="./styles/main.css">
+  <script type="module" src="./src/main.js"></script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <svg width="30" height="30" viewBox="0 0 28 28" aria-hidden="true">
+        <path d="M11 13 L17 8 M11 15 L17 20" stroke="#94A3B8" stroke-width="1.5"/>
+        <circle cx="7" cy="14" r="4" fill="#F59E0B"/>
+        <circle cx="21" cy="7" r="4" fill="#38BDF8"/>
+        <circle cx="21" cy="21" r="4" fill="#38BDF8"/>
+      </svg>
+      <strong>NeuroNet</strong>
+      <span class="muted">神經訊號傳遞模擬器</span>
+    </div>
+
+    <nav class="mode-tabs" role="tablist" aria-label="模擬模式">
+      <button type="button" class="mode-tab" role="tab" data-mode="neuron" aria-controls="mode-neuron">單一神經元</button>
+      <button type="button" class="mode-tab" role="tab" data-mode="synapse" aria-controls="mode-synapse">突觸</button>
+      <button type="button" class="mode-tab" role="tab" data-mode="network" aria-controls="mode-network">網路</button>
+    </nav>
+  </header>
+
+  <!-- ==================== 單一神經元模式 ==================== -->
+  <section id="mode-neuron" class="mode" role="tabpanel" hidden>
+    <div class="mode-bar">
+      <div class="mode-title">
+        <h1 id="nl-title">足夠刺激</h1>
+        <span class="muted small">單一神經元・動作電位實驗（Hodgkin–Huxley 模型）</span>
+      </div>
+      <div class="transport">
+        <button type="button" id="nl-start" class="btn primary">▶ 開始</button>
+        <button type="button" id="nl-step" class="btn" title="暫停並前進 0.1 ms 模擬時間">單步 +0.1 ms</button>
+        <button type="button" id="nl-reset" class="btn" title="回到時間 0">重設</button>
+        <label class="speed">播放倍率
+          <select id="nl-speed">
+            <option value="0.25">0.25×</option>
+            <option value="0.5">0.5×</option>
+            <option value="1" selected>1×（1 秒＝3 ms）</option>
+            <option value="2">2×</option>
+            <option value="4">4×</option>
+          </select>
+        </label>
+      </div>
+    </div>
+
+    <div class="lab-grid">
+      <aside class="lab-side">
+        <section class="panel">
+          <h2>預設實驗</h2>
+          <div id="nl-presets" class="preset-list"></div>
+        </section>
+        <section class="panel">
+          <h2>刺激參數</h2>
+          <div id="nl-fields"></div>
+        </section>
+        <section class="panel">
+          <h2>先猜猜看</h2>
+          <fieldset class="predict">
+            <legend class="small muted">這次會產生動作電位嗎？</legend>
+            <label><input type="radio" name="nl-predict" value="yes"> 會</label>
+            <label><input type="radio" name="nl-predict" value="no"> 不會</label>
+          </fieldset>
+        </section>
+      </aside>
+
+      <div class="lab-main">
+        <section class="panel">
+          <svg id="nl-neuron" class="neuron-svg" aria-label="神經元示意圖，可點選各構造"></svg>
+          <div id="nl-part" class="part-info">點選神經元的任一構造，查看它的用途。</div>
+        </section>
+        <div id="nl-result" class="observe" aria-live="polite"></div>
+        <section class="panel">
+          <div class="panel-head"><span>膜電位曲線（觀察位置：細胞體）</span><span class="muted small">橘色區塊＝刺激時間</span></div>
+          <canvas id="nl-chart" class="chart-tall" aria-label="膜電位隨時間變化"></canvas>
+        </section>
+      </div>
+
+      <aside class="lab-side">
+        <section class="panel stage-card" id="nl-stage-card">
+          <h2>目前階段</h2>
+          <div id="nl-stage-name" class="stage-name">靜止狀態</div>
+          <div id="nl-stage-en" class="muted small">Resting</div>
+          <p id="nl-stage-text" class="small"></p>
+        </section>
+        <section class="panel">
+          <h2>細胞體膜電位</h2>
+          <div id="nl-v" class="big">−70.0 mV</div>
+          <div id="nl-time" class="muted small"></div>
+        </section>
+        <section class="panel">
+          <h2>離子通道</h2>
+          <div class="chan"><span>Na⁺ 通道開啟</span><div class="bar"><div id="nl-na-open" class="fill-na"></div></div><span id="nl-na-text" class="small"></span></div>
+          <div class="chan"><span>Na⁺ 通道失活</span><div class="bar"><div id="nl-na-inact" class="fill-inact"></div></div></div>
+          <div class="chan"><span>K⁺ 通道開啟</span><div class="bar"><div id="nl-k-open" class="fill-k"></div></div><span id="nl-k-text" class="small"></span></div>
+          <div id="nl-refractory" class="refractory small"></div>
+        </section>
+      </aside>
+    </div>
+
+    <section class="panel records">
+      <div class="panel-head wrap">
+        <h2>實驗紀錄</h2>
+        <div class="row">
+          <button type="button" id="nl-save" class="btn small primary">儲存本次實驗</button>
+          <button type="button" id="nl-compare-btn" class="btn small" disabled title="勾選兩筆紀錄">疊圖比較（勾兩筆）</button>
+          <button type="button" id="nl-export" class="btn small ghost">匯出 JSON</button>
+          <button type="button" id="nl-import" class="btn small ghost">匯入 JSON</button>
+          <input type="file" id="nl-import-file" accept="application/json,.json" hidden>
+        </div>
+      </div>
+      <div id="nl-compare" class="compare-box" hidden>
+        <strong id="nl-compare-title"></strong>
+        <p id="nl-compare-summary" class="small muted"></p>
+        <label class="field"><span class="field-label">我的觀察</span>
+          <textarea id="nl-compare-note" rows="2" maxlength="500" placeholder="例如：弱刺激沒有超過閾值，足夠刺激產生完整的動作電位。"></textarea></label>
+        <div class="row">
+          <button type="button" id="nl-compare-save" class="btn small primary">儲存比較</button>
+          <button type="button" id="nl-compare-end" class="btn small">結束比較</button>
+        </div>
+      </div>
+      <div id="nl-records"></div>
+      <div id="nl-comparisons"></div>
+    </section>
+  </section>
+
+  <!-- ==================== 突觸模式 ==================== -->
+  <section id="mode-synapse" class="mode" role="tabpanel" hidden>
+    <div class="mode-bar">
+      <div class="mode-title">
+        <h1 id="sy-title">基準神經傳遞</h1>
+        <span class="muted small">突觸・神經傳遞物質的釋放、受體結合與再回收</span>
+      </div>
+      <div class="transport">
+        <button type="button" id="sy-play" class="btn primary">⏸ 暫停</button>
+        <button type="button" id="sy-replay" class="btn">重新播放</button>
+        <label class="speed">播放倍率
+          <select id="sy-speed">
+            <option value="0.25">0.25×</option>
+            <option value="0.5">0.5×</option>
+            <option value="1" selected>1×（1 秒＝100 ms）</option>
+            <option value="2">2×</option>
+            <option value="4">4×</option>
+          </select>
+        </label>
+      </div>
+    </div>
+
+    <div class="lab-grid">
+      <aside class="lab-side">
+        <section class="panel">
+          <h2>情境</h2>
+          <label class="field"><span class="field-label">選擇情境</span><select id="sy-scenario"></select></label>
+          <div class="row">
+            <button type="button" id="sy-action" class="btn small primary" hidden></button>
+            <button type="button" id="sy-link" class="btn small ghost" hidden></button>
+          </div>
+        </section>
+        <section class="panel">
+          <div class="panel-head"><h2>參數</h2><button type="button" id="sy-defaults" class="link-btn">回到預設值</button></div>
+          <div id="sy-sliders"></div>
+        </section>
+      </aside>
+
+      <div class="lab-main">
+        <section class="panel">
+          <canvas id="sy-canvas" class="syn-canvas" aria-label="突觸動畫：傳遞物質粒子、受體與轉運體"></canvas>
+          <div class="legend-row small">
+            <span><i class="lg lg-nt"></i>傳遞物質</span>
+            <span><i class="lg lg-rec"></i>受體</span>
+            <span><i class="lg lg-tr"></i>再回收轉運體</span>
+            <span><i class="lg lg-drug"></i>藥物分子</span>
+            <span><i class="lg lg-block"></i>被阻斷的受體</span>
+          </div>
+        </section>
+        <section class="panel">
+          <div class="panel-head wrap">
+            <div id="sy-chart-kind" class="chips" role="group" aria-label="圖表內容">
+              <button type="button" class="chip active" data-chart="conc" aria-pressed="true">突觸間隙濃度</button>
+              <button type="button" class="chip" data-chart="resp" aria-pressed="false">受體反應</button>
+              <button type="button" class="chip" data-chart="fire" aria-pressed="false">突觸後放電頻率</button>
+            </div>
+            <span id="sy-live-time" class="muted small"></span>
+          </div>
+          <canvas id="sy-chart" class="chart-tall" aria-label="基準狀態與目前情境的比較曲線"></canvas>
+        </section>
+      </div>
+
+      <aside class="lab-side">
+        <section class="panel">
+          <h2>即時數據</h2>
+          <div class="stats">
+            <div class="stat"><span class="small muted">相對傳遞物質濃度</span><strong id="sy-live-conc" class="c-nt">0</strong></div>
+            <div class="stat"><span class="small muted">相對受體反應</span><strong id="sy-live-resp">0%</strong></div>
+            <div class="stat wide"><span class="small muted">突觸後神經元放電</span><strong id="sy-live-fire">0 Hz</strong></div>
+          </div>
+        </section>
+        <section class="panel">
+          <h2>基準 vs 目前情境（1 秒平均）</h2>
+          <div id="sy-metrics"></div>
+        </section>
+        <section class="panel explain">
+          <h2>白話解說</h2>
+          <p id="sy-transmitter" class="small muted"></p>
+          <h3>發生了什麼</h3><p id="sy-mech"></p>
+          <h3>你會看到</h3><p id="sy-see"></p>
+          <h3>注意</h3><p id="sy-note" class="small"></p>
+        </section>
+      </aside>
+    </div>
+  </section>
+
+  <!-- ==================== 網路模式 ==================== -->
+  <section id="mode-network" class="mode" role="tabpanel" hidden>
+  <div class="mode-bar">
+    <div class="mode-title">
+      <strong>網路模式</strong>
+      <span class="muted small">自由建立神經元網路（LIF 模型＋事件佇列）</span>
+    </div>
+    <div class="transport">
+      <button type="button" id="btn-play" class="btn primary" aria-pressed="true">⏸ 暫停</button>
+      <button type="button" id="btn-step" class="btn" title="暫停並前進 1 ms 模擬時間">單步 +1 ms</button>
+      <button type="button" id="btn-reset" class="btn" title="膜電位與時間歸零，網路與權重保留">重設</button>
+      <label class="speed">速度
+        <select id="speed">
+          <option value="0.25">0.25×</option>
+          <option value="0.5">0.5×</option>
+          <option value="1" selected>1×</option>
+          <option value="2">2×</option>
+          <option value="4">4×</option>
+        </select>
+      </label>
+    </div>
+
+    <div class="filebar">
+      <button type="button" id="btn-save" class="btn ghost">儲存</button>
+      <button type="button" id="btn-load" class="btn ghost">讀取</button>
+      <button type="button" id="btn-export" class="btn ghost">匯出 JSON</button>
+      <button type="button" id="btn-import" class="btn ghost">匯入 JSON</button>
+      <input type="file" id="file-import" accept="application/json,.json" hidden>
+    </div>
+  </div>
+
+  <div class="layout">
+    <aside class="sidebar left">
+      <section>
+        <h2>編輯工具</h2>
+        <div class="tools">
+          <button type="button" class="btn tool" data-tool="select">選取／拖曳</button>
+          <button type="button" class="btn tool" data-tool="add">＋ 新增神經元</button>
+          <button type="button" class="btn tool" data-tool="connect">連線</button>
+          <button type="button" class="btn tool" data-tool="stimulate">⚡ 刺激</button>
+          <button type="button" class="btn tool danger-text" data-tool="delete">刪除</button>
+        </div>
+        <div class="syntype" role="group" aria-label="新連線的類型">
+          <span class="small muted">新連線類型</span>
+          <button type="button" class="chip chip-e active" data-syntype="E" aria-pressed="true">興奮性 +</button>
+          <button type="button" class="chip chip-i" data-syntype="I" aria-pressed="false">抑制性 −</button>
+        </div>
+        <label class="check small" title="連線超過 16 條時，只顯示選取的那條"><input type="checkbox" id="show-weights" checked> 顯示權重與延遲</label>
+      </section>
+
+      <section>
+        <h2>情境</h2>
+        <div id="scenario-list" class="scenario-list"></div>
+      </section>
+
+      <section class="legend">
+        <h2>圖例</h2>
+        <div><svg width="40" height="12" aria-hidden="true"><path d="M2 6 H30" stroke="#F59E0B" stroke-width="3"/><path d="M28 1 L38 6 L28 11 Z" fill="#F59E0B"/></svg> 興奮性突觸（+）</div>
+        <div><svg width="40" height="16" aria-hidden="true"><path d="M2 8 H34" stroke="#38BDF8" stroke-width="3" stroke-dasharray="6 4"/><path d="M36 0 V16" stroke="#38BDF8" stroke-width="4"/></svg> 抑制性突觸（−）</div>
+        <div><svg width="40" height="18" aria-hidden="true"><circle cx="20" cy="9" r="8" fill="#FDE68A"/></svg> 正在發火</div>
+        <div><svg width="40" height="18" aria-hidden="true"><circle cx="20" cy="9" r="8" fill="#0C2A44" stroke="#38BDF8" stroke-width="2"/></svg> 被抑制（低於靜止電位）</div>
+        <div><svg width="40" height="18" aria-hidden="true"><circle cx="20" cy="9" r="7" fill="none" stroke="#334155" stroke-width="3"/><path d="M20 2 A7 7 0 0 1 27 9" fill="none" stroke="#F59E0B" stroke-width="3"/></svg> 外圈＝離閾值多近</div>
+      </section>
+
+      <section class="tips">
+        <h2>操作提示</h2>
+        <ul>
+          <li>雙擊神經元＝刺激</li>
+          <li>連線：從一個神經元拖到另一個</li>
+          <li><kbd>Delete</kbd> 刪除選取的項目</li>
+          <li><kbd>Esc</kbd> 回到選取工具</li>
+        </ul>
+      </section>
+    </aside>
+
+    <main class="center">
+      <section class="scenario-card">
+        <div class="scenario-head">
+          <h1 id="sc-title">膝跳反射</h1>
+          <button type="button" id="btn-reload" class="btn small ghost">重新載入情境</button>
+        </div>
+        <p id="sc-summary" class="muted"></p>
+        <div class="sc-controls">
+          <div id="sc-actions" class="sc-actions"></div>
+          <div id="sc-toggles" class="sc-toggles"></div>
+        </div>
+        <div id="sc-observe" class="observe" aria-live="polite"></div>
+      </section>
+
+      <div class="canvas-wrap">
+        <svg id="canvas" aria-label="神經網路畫布"></svg>
+      </div>
+
+      <div class="charts">
+        <section class="panel">
+          <div class="panel-head"><span id="v-title">膜電位</span><span class="muted small">mV／最近 150 ms</span></div>
+          <canvas id="v-chart" aria-label="選取神經元的膜電位曲線"></canvas>
+        </section>
+        <section class="panel">
+          <div class="panel-head"><span>發火時間圖（Raster）</span><span class="muted small">最近 150 ms</span></div>
+          <canvas id="raster" aria-label="每個神經元的發火時間點"></canvas>
+        </section>
+      </div>
+    </main>
+
+    <aside class="sidebar right">
+      <section id="inspector" class="panel"></section>
+
+      <section class="panel">
+        <h2>即時監控</h2>
+        <div class="stats">
+          <div class="stat"><span class="small muted">模擬時間</span><strong id="stat-time">0 ms</strong></div>
+          <div class="stat"><span class="small muted">發火總數</span><strong id="stat-total">0</strong></div>
+          <div class="stat"><span class="small muted">平均發火率</span><strong id="stat-rate">0 Hz</strong></div>
+          <div class="stat"><span class="small muted">活躍神經元</span><strong id="stat-active">0 / 0</strong></div>
+        </div>
+      </section>
+
+      <section id="analysis" class="panel"></section>
+    </aside>
+  </div>
+
+  </section>
+
+  <footer class="foot muted small">
+    教學用簡化模型（單一神經元：Hodgkin–Huxley；突觸：簡化動力學；網路：Leaky Integrate-and-Fire）。數值為示意，不代表真實人體量測，也不能用於臨床判斷或用藥建議。
+  </footer>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+</body>
+</html>

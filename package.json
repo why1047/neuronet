@@ -1,0 +1,14 @@
+{
+  "name": "neuronet",
+  "version": "1.0.0",
+  "description": "NeuroNet 神經訊號傳遞模擬器（醫學工程概論期末專題）",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite --open",
+    "start": "vite --open"
+  },
+  "devDependencies": {
+    "vite": "^5.4.0"
+  }
+}
