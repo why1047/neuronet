@@ -1,7 +1,7 @@
 // Service Worker：讓 NeuroNet 安裝後可以離線使用
 // 策略：網路優先（有網路就拿最新版並更新快取，沒網路就用快取）
 
-const CACHE = 'neuronet-v3.1';
+const CACHE = 'neuronet-v3.2';
 const ASSETS = [
   './',
   './index.html',

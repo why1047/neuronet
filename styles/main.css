@@ -305,6 +305,16 @@ input[type="range"]:disabled { opacity: 0.4; }
   .neuron-svg .nv-label { font-size: 22px; }
   .panel canvas.chart-tall { height: 200px; }
   .btn { min-height: 42px; }
+  /* 突觸模式：情境選單放在最上面（動畫上方），參數放在動畫與圖表下面 */
+  #mode-synapse .syn-left { display: contents; }
+  #sy-scenario-panel { order: -2; }
+  #mode-synapse .lab-main { order: -1; }
+  #sy-params-panel { order: 0; }
+  #mode-synapse .lab-grid > .lab-side:last-child { order: 1; }
+  #sy-scenario-panel h2 { display: none; }
+  #sy-scenario-panel .field { margin-bottom: 0; }
+  #sy-scenario-panel .row:not(:empty) { margin-top: 10px; }
+  #sy-scenario { font-size: 16px; padding: 10px; }
 }
 
 @media (max-width: 900px) {
