@@ -4,7 +4,7 @@
 import { simulate, PRESETS, STAGES, MODEL_VERSION, THRESHOLD_HINT, V_REST, refractoryState } from './hh.js';
 import { NeuronView, PARTS } from './view.js';
 import * as records from './records.js';
-import { drawLineChart } from '../ui/chart.js';
+import { drawLineChart, attachScrub } from '../ui/chart.js';
 import { downloadJSON } from '../utils/storage.js';
 
 const MS_PER_SECOND = 3;     // 1× 時，真實 1 秒 = 模擬 3 ms
@@ -30,6 +30,7 @@ export class NeuronLab {
     this.playing = false;
     this.result = null;
     this.compare = null; // { runs: [run, run], results: [r, r] }
+    this.hover = null;   // 回看的時間點（滑鼠在曲線上時）；null = 顯示目前播放位置
 
     this.view = new NeuronView(this.$('nl-neuron'), (part) => this.showPart(part));
     this.buildControls();
@@ -104,6 +105,15 @@ export class NeuronLab {
       }
     });
     this.$('nl-records').addEventListener('change', () => this.syncCompareButton());
+
+    // 回看：暫停或播完後，把滑鼠移到膜電位曲線上，左右的狀態都會換成那個時間點
+    attachScrub(this.$('nl-chart'), {
+      hasData: () => !!this.result && !this.compare && this.time > 0,
+      isPlaying: () => this.playing,
+      onGrab: () => this.pause(),
+      onScrub: (x) => { this.hover = Math.min(this.time, Math.max(0, x)); },
+      onRelease: () => { this.hover = null; },
+    });
     this.$('nl-comparisons').addEventListener('click', (e) => {
       const btn = e.target.closest('[data-act]');
       if (!btn) return;
@@ -143,6 +153,7 @@ export class NeuronLab {
 
   // 參數改變：清除舊結果與預測，回到開始前
   invalidate() {
+    this.hover = null;
     this.result = null;
     this.time = 0;
     this.playing = false;
@@ -162,6 +173,7 @@ export class NeuronLab {
   }
 
   start() {
+    this.hover = null;
     this.ensureResult();
     if (this.time >= this.end) this.time = 0;
     this.playing = true;
@@ -172,6 +184,7 @@ export class NeuronLab {
   }
 
   step() {
+    this.hover = null;
     this.ensureResult();
     this.playing = false;
     this.time = Math.min(this.end, Math.round((this.time + STEP_MS) * 1000) / 1000);
@@ -179,6 +192,7 @@ export class NeuronLab {
   }
 
   reset() {
+    this.hover = null;
     this.playing = false;
     this.time = 0;
     this.renderResult();
@@ -197,10 +211,15 @@ export class NeuronLab {
   }
 
   // ---------- 畫面更新 ----------
+  // 畫面要顯示的時間：回看中就用回看的時間點
+  get viewTime() {
+    return this.hover ?? this.time;
+  }
+
   index() {
     if (!this.result) return -1;
     const tr = this.result.trace;
-    return Math.min(tr.v.length - 1, Math.max(0, Math.round(this.time / tr.dt)));
+    return Math.min(tr.v.length - 1, Math.max(0, Math.round(this.viewTime / tr.dt)));
   }
 
   render() {
@@ -209,7 +228,7 @@ export class NeuronLab {
     if (startBtn.textContent !== label) startBtn.textContent = label;
 
     const trace = this.result?.trace ?? null;
-    this.view.update(trace, this.time);
+    this.view.update(trace, this.viewTime);
 
     const i = this.index();
     const v = i >= 0 ? trace.v[i] : V_REST;
@@ -220,7 +239,11 @@ export class NeuronLab {
     setText(this.$('nl-stage-text'), st.text);
     this.$('nl-stage-card').dataset.stage = stageKey;
     setText(this.$('nl-v'), `${mv(v)} mV`);
-    setText(this.$('nl-time'), `模擬時間 ${this.time.toFixed(2)} ms${trace && trace.I[i] > 0 ? '・正在刺激' : ''}`);
+    const stim = trace && trace.I[i] > 0 ? '・正在刺激' : '';
+    setText(this.$('nl-time'), this.hover != null
+      ? `回看 ${this.hover.toFixed(2)} ms${stim}（移開曲線或按開始回到目前）`
+      : `模擬時間 ${this.time.toFixed(2)} ms${stim}`);
+    this.$('nl-time').classList.toggle('scrubbing', this.hover != null);
 
     // 離子通道
     const m = i >= 0 ? trace.m[i] : 0.05;
@@ -281,6 +304,7 @@ export class NeuronLab {
       marks: (r?.pulses ?? []).map((p) => ({ x: p.t, width: p.dur, color: '#F59E0B' })),
       series: r ? [{ t: r.trace.t, v: r.trace.v, color: '#FDE68A', upTo: this.time }] : [],
       cursor: r ? this.time : null,
+      hover: r && this.hover != null ? { x: this.hover, label: `${this.hover.toFixed(2)} ms・${mv(r.trace.v[this.index()])} mV` } : null,
     });
   }
 

@@ -15,6 +15,8 @@ import { saveLocal, loadLocal, downloadJSON, readJSONFile, FORMAT_VERSION } from
 import { NeuronLab } from './neuron/panel.js';
 import { SynapseLab } from './synapse/panel.js';
 import { initModes } from './modes.js';
+import { attachScrub } from './ui/chart.js';
+import { WINDOW_MS } from './panels/monitor.js';
 
 // 1× 速度時，真實世界 1 秒 = 模擬 20 ms（放慢 50 倍，肉眼才看得到訊號傳遞）
 const BASE_MS_PER_SECOND = 20;
@@ -32,6 +34,7 @@ const store = createStore({
 });
 const net = new Network();
 const sim = new Simulator(net);
+let scrubTime = null; // 回看的時間點（網路模式）；null = 目前狀態
 
 // ---------- 提示訊息 ----------
 let toastTimer = null;
@@ -150,15 +153,18 @@ $('#show-weights').addEventListener('change', (e) => store.set({ showWeights: e.
 
 const playBtn = $('#btn-play');
 store.on('running', () => {
+  if (store.state.running) scrubTime = null; // 繼續播放就結束回看
   playBtn.textContent = store.state.running ? '⏸ 暫停' : '▶ 播放';
   playBtn.setAttribute('aria-pressed', store.state.running);
 });
 playBtn.addEventListener('click', () => setRunning(!store.state.running));
 $('#btn-step').addEventListener('click', () => {
   setRunning(false);
+  scrubTime = null;
   sim.advance(1);
 });
 $('#btn-reset').addEventListener('click', () => {
+  scrubTime = null;
   sim.reset();
   app.ctx.lastAction = null;
   store.emit('params');
@@ -238,6 +244,19 @@ const synapseLab = new SynapseLab({
   },
 });
 
+// ---------- 回看：暫停時把滑鼠移到膜電位曲線或發火時間圖上 ----------
+// 網路、右側檢視器與統計數字都會換成那個時間點的樣子（最近 150 ms 內）。
+store.on('network', () => { scrubTime = null; });
+for (const canvas of [$('#v-chart'), $('#raster')]) {
+  attachScrub(canvas, {
+    hasData: () => sim.t > 0,
+    isPlaying: () => store.state.running,
+    onGrab: () => setRunning(false),
+    onScrub: (x) => { scrubTime = Math.min(sim.t, Math.max(0, sim.t - WINDOW_MS, x)); },
+    onRelease: () => { scrubTime = null; },
+  });
+}
+
 // ---------- 動畫迴圈：只更新目前看得到的模式 ----------
 let last = performance.now();
 function frame(now) {
@@ -245,9 +264,10 @@ function frame(now) {
   last = now;
   if (modes.current === 'network') {
     if (store.state.running) sim.advance(realDt * BASE_MS_PER_SECOND * store.state.speed);
-    view.update();
-    monitor.draw();
-    inspector.tick();
+    const past = scrubTime != null && !store.state.running ? sim.viewAt(scrubTime) : null;
+    view.update(past);
+    monitor.draw(past);
+    inspector.tick(past);
     scenarioPanel.tick();
   } else if (modes.current === 'neuron') {
     neuronLab.tick(realDt);

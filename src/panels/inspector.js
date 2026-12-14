@@ -153,7 +153,8 @@ export class Inspector {
   }
 
   // 每一幀更新目前膜電位
-  tick() {
+  // view：回看時的過去狀態（sim.viewAt），null = 目前狀態
+  tick(view = null) {
     const l = this.live;
     if (!l) return;
     if (l.synapse) {
@@ -165,15 +166,19 @@ export class Inspector {
       return;
     }
     const n = l.neuron;
-    const firing = this.sim.t - n.lastSpike < 4 && this.sim.t >= n.lastSpike;
-    l.v.textContent = firing ? '發火！' : show(n.V, 'mV');
-    const frac = Math.min(1, Math.max(0, (n.V - n.rest) / (n.threshold - n.rest)));
+    const t = view ? view.t : this.sim.t;
+    const lastSpike = view ? view.last.get(n.id) ?? -Infinity : n.lastSpike;
+    const V = view ? view.V.get(n.id) ?? n.rest : n.V;
+    const firing = t - lastSpike < 4 && t >= lastSpike;
+    const text = firing ? '發火！' : show(V, 'mV');
+    if (l.v.textContent !== text) l.v.textContent = text;
+    const frac = Math.min(1, Math.max(0, (V - n.rest) / (n.threshold - n.rest)));
     l.bar.style.width = `${firing ? 100 : frac * 100}%`;
-    const gap = n.threshold - n.V;
+    const gap = n.threshold - V;
     l.hint.textContent = firing
       ? '達到閾值，產生動作電位'
-      : n.V < n.rest - 1
-        ? `被抑制（低於靜止膜電位 ${Math.round(n.rest - n.V)} mV）`
+      : V < n.rest - 1
+        ? `被抑制（低於靜止膜電位 ${Math.round(n.rest - V)} mV）`
         : `距離閾值還差 ${Math.max(0, gap).toFixed(1)} mV`;
   }
 }

@@ -1,6 +1,8 @@
 // 即時監控：膜電位曲線、發火時間圖（Raster）、統計數字
 // 用 Canvas 自己畫，不依賴外部圖表套件，離線也能用。
 
+import { drawHoverLine } from '../ui/chart.js';
+
 export const WINDOW_MS = 150;
 const V_LO = -95;
 const V_HI = 40;
@@ -26,7 +28,9 @@ export class Monitor {
     return this.net.neurons.values().next().value ?? null;
   }
 
-  draw() {
+  // view：回看時的過去狀態（sim.viewAt）；null = 目前狀態
+  draw(view = null) {
+    this.view = view;
     this.drawMembrane();
     this.drawRaster();
     this.drawStats();
@@ -46,6 +50,7 @@ export class Monitor {
     const t0 = t1 - WINDOW_MS;
     const X = (t) => pad.l + ((t - t0) / WINDOW_MS) * pw;
     const Y = (v) => pad.t + (1 - (v - V_LO) / (V_HI - V_LO)) * ph;
+    this.vCanvas._plot = { left: pad.l, width: pw, x0: t0, x1: t1 };
 
     ctx.clearRect(0, 0, w, h);
     ctx.font = '11px system-ui, sans-serif';
@@ -98,6 +103,13 @@ export class Monitor {
     for (i++; i < hist.t.length; i++) ctx.lineTo(X(hist.t[i]), Y(hist.v[i]));
     ctx.stroke();
     ctx.restore();
+
+    if (this.view) {
+      const vv = this.view.V.get(n.id) ?? n.rest;
+      const firing = this.view.t - (this.view.last.get(n.id) ?? -Infinity) < 4;
+      const vText = firing ? '發火' : `${Math.round(vv)} mV`.replace('-', '−');
+      drawHoverLine(ctx, { px: X(this.view.t), top: pad.t, bottom: pad.t + ph, right: w - pad.r, label: `${this.view.t.toFixed(1)} ms・${vText}` });
+    }
   }
 
   drawRaster() {
@@ -110,6 +122,7 @@ export class Monitor {
     const t1 = Math.max(this.sim.t, WINDOW_MS);
     const t0 = t1 - WINDOW_MS;
     const X = (t) => pad.l + ((t - t0) / WINDOW_MS) * pw;
+    this.rasterCanvas._plot = { left: pad.l, width: pw, x0: t0, x1: t1 };
 
     ctx.clearRect(0, 0, w, h);
     ctx.font = '11px system-ui, sans-serif';
@@ -146,15 +159,20 @@ export class Monitor {
       ctx.lineTo(X(s.t), y + rowH * 0.85);
       ctx.stroke();
     }
+    if (this.view) drawHoverLine(ctx, { px: X(this.view.t), top: pad.t, bottom: h - pad.b, right: w - pad.r });
   }
 
   drawStats() {
     const s = this.stats;
-    const t = this.sim.t;
-    set(s.time, t < 1000 ? `${t.toFixed(1)} ms` : `${(t / 1000).toFixed(2)} s`);
-    set(s.total, String(this.sim.totalSpikes));
-    set(s.rate, `${this.sim.meanRate(200).toFixed(0)} Hz`);
-    set(s.active, `${this.sim.activeCount(200)} / ${this.net.neurons.size}`);
+    const v = this.view;
+    const t = v ? v.t : this.sim.t;
+    const time = t < 1000 ? `${t.toFixed(1)} ms` : `${(t / 1000).toFixed(2)} s`;
+    set(s.time, time);
+    if (s.time) s.time.title = v ? '回看中的時間點' : '';
+    s.time?.classList.toggle('scrubbing', !!v);
+    set(s.total, String(v ? v.total : this.sim.totalSpikes));
+    set(s.rate, `${(v ? v.rate : this.sim.meanRate(200)).toFixed(0)} Hz`);
+    set(s.active, `${v ? v.active : this.sim.activeCount(200)} / ${this.net.neurons.size}`);
   }
 }
 

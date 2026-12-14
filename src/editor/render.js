@@ -150,16 +150,19 @@ export class NetworkView {
     this.update();
   }
 
-  update() {
+  // view：回看時由 sim.viewAt(τ) 提供的過去狀態；null = 目前狀態
+  update(view = null) {
     const { net, sim } = this;
-    const t = sim.t;
+    const t = view ? view.t : sim.t;
+    this.svg.classList.toggle('scrubbing', !!view);
 
     for (const [id, e] of this.nodeEls) {
       const n = net.neurons.get(id);
       if (!n) continue;
-      const since = t - n.lastSpike;
+      const V = view ? view.V.get(id) ?? n.rest : n.V;
+      const since = t - (view ? view.last.get(id) ?? -Infinity : n.lastSpike);
       const firing = since >= 0 && since < 4;
-      const frac = clamp((n.V - n.rest) / (n.threshold - n.rest), 0, 1);
+      const frac = clamp((V - n.rest) / (n.threshold - n.rest), 0, 1);
       e.arc.setAttribute('stroke-dasharray', `${r1(frac * ARC_LEN)} ${ARC_LEN}`);
       e.arc.setAttribute('stroke-opacity', frac > 0.01 ? 1 : 0);
       e.halo.setAttribute('opacity', since >= 0 && since < 8 ? r2(0.45 * (1 - since / 8)) : 0);
@@ -167,7 +170,7 @@ export class NetworkView {
         e.body.setAttribute('fill', COLORS.fire);
         e.body.setAttribute('stroke', COLORS.fire);
         e.value.setAttribute('fill', '#111827');
-      } else if (n.V < n.rest - 1) {
+      } else if (V < n.rest - 1) {
         e.body.setAttribute('fill', COLORS.hyper);
         e.body.setAttribute('stroke', COLORS.I);
         e.value.setAttribute('fill', '#7DD3FC');
@@ -176,7 +179,7 @@ export class NetworkView {
         e.body.setAttribute('stroke', frac > 0.05 ? COLORS.E : COLORS.stroke);
         e.value.setAttribute('fill', frac > 0.6 ? COLORS.fire : COLORS.muted);
       }
-      e.value.textContent = firing ? '+30' : Math.round(n.V).toString().replace('-', '−');
+      e.value.textContent = firing ? '+30' : Math.round(V).toString().replace('-', '−');
     }
 
     for (const [id, e] of this.synEls) {
@@ -189,7 +192,7 @@ export class NetworkView {
     }
 
     // 光點：沿著突觸移動的訊號
-    const flying = sim.inFlight();
+    const flying = view ? view.flying : sim.inFlight();
     let i = 0;
     for (const ev of flying) {
       const e = this.synEls.get(ev.synapse);

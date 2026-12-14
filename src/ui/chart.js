@@ -38,6 +38,8 @@ export function drawLineChart(canvas, opts) {
   const [y0, y1] = opts.y;
   const X = (x) => pad.l + ((x - x0) / (x1 - x0 || 1)) * pw;
   const Y = (y) => pad.t + (1 - (y - y0) / (y1 - y0 || 1)) * ph;
+  // 記下繪圖區的位置，讓滑鼠／手指的座標能換算回時間（回看功能用）
+  canvas._plot = { left: pad.l, width: pw, x0, x1 };
 
   ctx.clearRect(0, 0, w, h);
   ctx.font = '11px system-ui, sans-serif';
@@ -132,6 +134,8 @@ export function drawLineChart(canvas, opts) {
     ctx.stroke();
   }
 
+  if (opts.hover) drawHoverLine(ctx, { px: X(opts.hover.x), top: pad.t, bottom: pad.t + ph, label: opts.hover.label, right: w - pad.r });
+
   // 圖例
   const labeled = (opts.series ?? []).filter((s) => s.label);
   if (labeled.length) {
@@ -145,6 +149,70 @@ export function drawLineChart(canvas, opts) {
       lx += 26 + ctx.measureText(s.label).width;
     }
   }
+}
+
+// 回看用的紫色虛線，加上一個標籤（時間、數值）
+export function drawHoverLine(ctx, { px, top, bottom, label, right }) {
+  ctx.save();
+  ctx.strokeStyle = '#A78BFA';
+  ctx.lineWidth = 1.5;
+  ctx.setLineDash([4, 3]);
+  ctx.beginPath();
+  ctx.moveTo(px, top);
+  ctx.lineTo(px, bottom);
+  ctx.stroke();
+  ctx.setLineDash([]);
+  if (label) {
+    ctx.font = '11px system-ui, sans-serif';
+    const tw = ctx.measureText(label).width + 10;
+    const bx = Math.min(right - tw, px + 6);
+    ctx.fillStyle = 'rgba(46, 37, 84, 0.95)';
+    ctx.fillRect(bx, top + 18, tw, 18);
+    ctx.fillStyle = '#EDE9FE';
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(label, bx + 5, top + 27);
+  }
+  ctx.restore();
+}
+
+/**
+ * 在曲線上回看某個時間點。
+ *   hasData()    有沒有可以回看的資料
+ *   isPlaying()  是否正在播放：播放中滑鼠移過去不會干擾，要點一下（或手指按住）才會暫停並回看
+ *   onGrab()     點下去時呼叫（用來暫停播放）
+ *   onScrub(x)   回看到時間 x
+ *   onRelease()  滑鼠離開曲線時呼叫（回到目前狀態）；手指放開則停在那個時間點
+ */
+export function attachScrub(canvas, { hasData, isPlaying, onGrab, onScrub, onRelease }) {
+  const valueAt = (e) => {
+    const p = canvas._plot;
+    if (!p) return null;
+    const rect = canvas.getBoundingClientRect();
+    const f = Math.min(1, Math.max(0, (e.clientX - rect.left - p.left) / p.width));
+    return p.x0 + f * (p.x1 - p.x0);
+  };
+  let dragging = false;
+  canvas.addEventListener('pointerdown', (e) => {
+    if (!hasData()) return;
+    dragging = true;
+    if (isPlaying()) onGrab?.();
+    canvas.setPointerCapture?.(e.pointerId);
+    const x = valueAt(e);
+    if (x != null) onScrub(x);
+  });
+  canvas.addEventListener('pointermove', (e) => {
+    if (!hasData()) return;
+    if (!dragging && (e.pointerType !== 'mouse' || isPlaying())) return;
+    const x = valueAt(e);
+    if (x != null) onScrub(x);
+  });
+  const up = () => { dragging = false; };
+  canvas.addEventListener('pointerup', up);
+  canvas.addEventListener('pointercancel', up);
+  canvas.addEventListener('pointerleave', (e) => {
+    if (e.pointerType === 'mouse' && !dragging) onRelease?.();
+  });
 }
 
 function niceStep(raw) {

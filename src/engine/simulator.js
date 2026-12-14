@@ -156,6 +156,43 @@ export class Simulator {
     return this.queue.items().filter((ev) => ev.synapse != null);
   }
 
+  /**
+   * 回看用：重建時間點 tau 的畫面狀態（不改變模擬本身）。
+   * 膜電位取自 history，發火時間取自 spikes，傳遞中的光點則由
+   * 「tau 之前發火、還沒抵達下一個神經元」的訊號推回來。
+   */
+  viewAt(tau) {
+    const V = new Map();
+    const last = new Map();
+    for (const [id, h] of this.history) {
+      if (!h.t.length || tau < h.t[0]) continue;
+      V.set(id, h.v[nearest(h.t, tau)]);
+    }
+    const flying = [];
+    for (const sp of this.spikes) {
+      if (sp.t > tau) break;
+      last.set(sp.id, sp.t);
+      for (const syn of this.net.outgoing(sp.id)) {
+        if (sp.t + syn.delay > tau) {
+          flying.push({ synapse: syn.id, emitted: sp.t, time: sp.t + syn.delay, inhibitory: syn.type === 'I' });
+        }
+      }
+    }
+    const since = (span) => this.spikes.filter((x) => x.t > tau - span && x.t <= tau);
+    const span = Math.min(200, tau);
+    const recent = span > 0 ? since(span) : [];
+    const count = this.net.neurons.size;
+    return {
+      t: tau,
+      V,
+      last,
+      flying,
+      total: this.totalSpikes - this.spikes.filter((x) => x.t > tau).length,
+      rate: count && span > 0 ? (recent.length / count) * (1000 / span) : 0,
+      active: new Set(recent.filter((x) => this.net.neurons.has(x.id)).map((x) => x.id)).size,
+    };
+  }
+
   spikesSince(t0, id = null) {
     return this.spikes.filter((s) => s.t > t0 && (id == null || s.id === id));
   }
@@ -175,6 +212,18 @@ export class Simulator {
     for (const s of this.spikes) if (s.t > this.t - windowMs && this.net.neurons.has(s.id)) ids.add(s.id);
     return ids.size;
   }
+}
+
+// 排序好的陣列中，最接近 x 的位置（找 ≤ x 的最後一筆）
+function nearest(arr, x) {
+  let lo = 0;
+  let hi = arr.length - 1;
+  while (lo < hi) {
+    const mid = (lo + hi + 1) >> 1;
+    if (arr[mid] <= x) lo = mid;
+    else hi = mid - 1;
+  }
+  return lo;
 }
 
 function clamp(v, lo, hi) {

@@ -3,7 +3,7 @@
 import { simulateSynapse, effective, baseFor, TRANSMITTERS, DURATION } from './model.js';
 import { SCENARIOS, getSynScenario } from './scenarios.js';
 import { SynapseCanvas } from './particles.js';
-import { drawLineChart } from '../ui/chart.js';
+import { drawLineChart, attachScrub } from '../ui/chart.js';
 
 const MS_PER_SECOND = 100; // 1× 時，真實 1 秒 = 模擬 100 ms
 
@@ -30,6 +30,7 @@ export class SynapseLab {
     this.playing = false;
     this.speed = 1;
     this.chartKind = 'conc';
+    this.hover = null; // 回看的時間點；null = 顯示目前播放位置
     this.anim = new SynapseCanvas(this.$('sy-canvas'));
     this.buildControls();
     this.setScenario('baseline');
@@ -59,8 +60,10 @@ export class SynapseLab {
     this.$('sy-play').addEventListener('click', () => {
       if (!this.playing && this.time >= DURATION) this.time = 0;
       this.playing = !this.playing;
+      this.hover = null;
     });
     this.$('sy-replay').addEventListener('click', () => {
+      this.hover = null;
       this.time = 0;
       this.anim.clear();
       this.playing = true;
@@ -71,6 +74,15 @@ export class SynapseLab {
       const k = e.target.closest('[data-chart]')?.dataset.chart;
       if (k) this.setChart(k);
     });
+    // 回看：暫停時把滑鼠移到曲線上（或點一下曲線），動畫與即時數據換成那個時間點
+    attachScrub(this.$('sy-chart'), {
+      hasData: () => !!this.cur,
+      isPlaying: () => this.playing,
+      onGrab: () => { this.playing = false; },
+      onScrub: (x) => { this.hover = Math.min(DURATION, Math.max(0, x)); },
+      onRelease: () => { this.hover = null; },
+    });
+
     this.$('sy-action').addEventListener('click', () => {
       const a = this.scenario.action;
       if (!a) return;
@@ -169,7 +181,8 @@ export class SynapseLab {
     }
     const looped = this.time < prev;
     const spiked = this.playing && this.cur.spikes.some((s) => (looped ? s > prev || s <= this.time : s > prev && s <= this.time));
-    const i = Math.min(this.cur.t.length - 1, Math.round(this.time / this.cur.dt));
+    const shown = this.hover ?? this.time; // 回看中就顯示回看的時間點
+    const i = Math.min(this.cur.t.length - 1, Math.round(shown / this.cur.dt));
     const st = {
       C: this.cur.conc[i],
       O: this.cur.occ[i],
@@ -188,7 +201,8 @@ export class SynapseLab {
     setText(this.$('sy-live-conc'), this.cur.conc[i].toFixed(1));
     setText(this.$('sy-live-resp'), `${this.cur.resp[i].toFixed(1)}%`);
     setText(this.$('sy-live-fire'), `${this.cur.fire[i].toFixed(1)} Hz`);
-    setText(this.$('sy-live-time'), `${this.time.toFixed(0)} / ${DURATION} ms`);
+    setText(this.$('sy-live-time'), this.hover != null ? `回看 ${this.hover.toFixed(0)} / ${DURATION} ms` : `${this.time.toFixed(0)} / ${DURATION} ms`);
+    this.$('sy-live-time').classList.toggle('scrubbing', this.hover != null);
     this.drawChart();
   }
 
@@ -210,8 +224,15 @@ export class SynapseLab {
         { t: this.cur.t, v: b, color: '#FDE68A', label: `目前：${this.scenario.name}`, width: 2 },
       ],
       cursor: this.time,
+      hover: this.hover != null ? { x: this.hover, label: hoverLabel(this, def, this.hover) } : null,
     });
   }
+}
+
+function hoverLabel(lab, def, t) {
+  const i = Math.min(lab.cur.t.length - 1, Math.round(t / lab.cur.dt));
+  const unit = def.unit === '%' ? '%' : def.unit === 'Hz' ? ' Hz' : '';
+  return `${t.toFixed(0)} ms・基準 ${lab.base[def.key][i].toFixed(1)}${unit}・目前 ${lab.cur[def.key][i].toFixed(1)}${unit}`;
 }
 
 function niceMax(v) {

@@ -84,6 +84,7 @@
         <section class="panel">
           <div class="panel-head"><span>膜電位曲線（觀察位置：細胞體）</span><span class="muted small">橘色區塊＝刺激時間</span></div>
           <canvas id="nl-chart" class="chart-tall" aria-label="膜電位隨時間變化"></canvas>
+          <p class="scrub-hint">💡 暫停或跑完後，把滑鼠移到曲線上（手機：按住拖曳），神經元與右側狀態會變回那個時間點。</p>
         </section>
       </div>
 
@@ -194,6 +195,7 @@
             <span id="sy-live-time" class="muted small"></span>
           </div>
           <canvas id="sy-chart" class="chart-tall" aria-label="基準狀態與目前情境的比較曲線"></canvas>
+          <p class="scrub-hint">💡 暫停後把滑鼠移到曲線上（或點一下曲線），上方動畫與即時數據會變回那個時間點。</p>
         </section>
       </div>
 
@@ -324,6 +326,7 @@
           <div class="panel-head"><span>發火時間圖（Raster）</span><span class="muted small">最近 150 ms</span></div>
           <canvas id="raster" aria-label="每個神經元的發火時間點"></canvas>
         </section>
+        <p class="scrub-hint">💡 暫停後把滑鼠移到上面兩張圖（或點一下），網路、右側狀態與統計會變回那個時間點（最近 150 ms）。</p>
       </div>
     </main>
 
